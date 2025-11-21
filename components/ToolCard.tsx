@@ -9,14 +9,16 @@ import { AITool } from "@/types/models";
 interface ToolCardProps {
   tool: AITool;
   onPress: () => void;
+  onBookmarkToggle?: () => void;
 }
 
-export function ToolCard({ tool, onPress }: ToolCardProps) {
+export function ToolCard({ tool, onPress, onBookmarkToggle }: ToolCardProps) {
   const { theme } = useTheme();
-  const [isBookmarked, setIsBookmarked] = useState(tool.isBookmarked);
 
   const handleBookmark = () => {
-    setIsBookmarked(!isBookmarked);
+    if (onBookmarkToggle) {
+      onBookmarkToggle();
+    }
   };
 
   const getPricingColor = () => {
@@ -43,10 +45,10 @@ export function ToolCard({ tool, onPress }: ToolCardProps) {
           style={({ pressed }) => [styles.bookmark, pressed && styles.pressed]}
         >
           <Feather
-            name={isBookmarked ? "bookmark" : "bookmark"}
+            name={tool.isBookmarked ? "bookmark" : "bookmark"}
             size={20}
-            color={isBookmarked ? theme.primary : theme.textSecondary}
-            fill={isBookmarked ? theme.primary : "transparent"}
+            color={tool.isBookmarked ? theme.primary : theme.textSecondary}
+            fill={tool.isBookmarked ? theme.primary : "transparent"}
           />
         </Pressable>
       </View>

@@ -1,14 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, ScrollView, RefreshControl, TextInput, Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useFocusEffect } from "@react-navigation/native";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { ToolCard } from "@/components/ToolCard";
 import { CategoryChip } from "@/components/CategoryChip";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { mockTools } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
+import type { AITool } from "@/types/models";
 import type { ToolsStackParamList } from "@/navigation/ToolsStackNavigator";
 
 const categories = ["All", "Writing", "Design", "Code", "Audio", "Video", "Image"];
@@ -22,13 +24,26 @@ export default function ToolsScreen({ navigation }: ToolsScreenProps) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
   const [refreshing, setRefreshing] = useState(false);
+  const [tools, setTools] = useState<AITool[]>([]);
 
-  const featuredTools = mockTools.filter((t) => t.isFeatured);
-  const allTools = mockTools;
+  const featuredTools = tools.filter((t) => t.isFeatured);
+  const allTools = tools;
 
-  const onRefresh = () => {
+  const loadData = useCallback(async () => {
+    const toolsData = await StorageService.getTools();
+    setTools(toolsData);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1500);
+    await loadData();
+    setRefreshing(false);
   };
 
   return (
@@ -67,23 +82,44 @@ export default function ToolsScreen({ navigation }: ToolsScreenProps) {
         ))}
       </ScrollView>
 
-      <ThemedText style={styles.sectionTitle}>Featured Tools</ThemedText>
-      {featuredTools.map((tool) => (
-        <ToolCard
-          key={tool.id}
-          tool={tool}
-          onPress={() => navigation.navigate("ToolDetail", { toolId: tool.id })}
-        />
-      ))}
+      {featuredTools.length > 0 && (
+        <>
+          <ThemedText style={styles.sectionTitle}>Featured Tools</ThemedText>
+          {featuredTools.map((tool) => (
+            <ToolCard
+              key={tool.id}
+              tool={tool}
+              onPress={() => navigation.navigate("ToolDetail", { toolId: tool.id })}
+              onBookmarkToggle={async () => {
+                await StorageService.toggleBookmark(tool.id);
+                await loadData();
+              }}
+            />
+          ))}
+        </>
+      )}
 
       <ThemedText style={styles.sectionTitle}>All Tools</ThemedText>
-      {allTools.map((tool) => (
-        <ToolCard
-          key={tool.id}
-          tool={tool}
-          onPress={() => navigation.navigate("ToolDetail", { toolId: tool.id })}
-        />
-      ))}
+      {allTools.length === 0 ? (
+        <View style={styles.emptyState}>
+          <Feather name="tool" size={48} color={theme.textSecondary} />
+          <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+            No tools available
+          </ThemedText>
+        </View>
+      ) : (
+        allTools.map((tool) => (
+          <ToolCard
+            key={tool.id}
+            tool={tool}
+            onPress={() => navigation.navigate("ToolDetail", { toolId: tool.id })}
+            onBookmarkToggle={async () => {
+              await StorageService.toggleBookmark(tool.id);
+              await loadData();
+            }}
+          />
+        ))
+      )}
     </ScreenScrollView>
   );
 }
@@ -115,5 +151,14 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     marginBottom: Spacing.lg,
     marginTop: Spacing.md,
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["2xl"] * 2,
+  },
+  emptyText: {
+    fontSize: 16,
+    marginTop: Spacing.lg,
   },
 });

@@ -1,9 +1,10 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, ScrollView, RefreshControl, Pressable, Image, Modal, TextInput } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useBottomTabBarHeight } from "@react-navigation/bottom-tabs";
+import { useFocusEffect } from "@react-navigation/native";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { PostCard } from "@/components/PostCard";
 import { CategoryChip } from "@/components/CategoryChip";
@@ -13,7 +14,8 @@ import { ThemedView } from "@/components/ThemedView";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { mockPosts, currentUser } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
+import type { Post, UserProfile } from "@/types/models";
 import type { FeedStackParamList } from "@/navigation/FeedStackNavigator";
 
 const categories = ["All", "Trending", "Following", "AI Tools", "Tutorials"];
@@ -31,15 +33,49 @@ export default function FeedScreen({ navigation }: FeedScreenProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [showCreatePost, setShowCreatePost] = useState(false);
   const [postContent, setPostContent] = useState("");
+  const [posts, setPosts] = useState<Post[]>([]);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
 
-  const onRefresh = () => {
+  const loadData = useCallback(async () => {
+    const [postsData, userData] = await Promise.all([
+      StorageService.getPosts(),
+      StorageService.getUserProfile(),
+    ]);
+    setPosts(postsData);
+    setCurrentUser(userData);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1500);
+    await loadData();
+    setRefreshing(false);
   };
 
-  const handleCreatePost = () => {
+  const handleCreatePost = async () => {
+    if (!postContent.trim() || !currentUser) return;
+
+    const newPost: Post = {
+      id: `p${Date.now()}`,
+      userId: currentUser.id,
+      userName: currentUser.name,
+      userAvatar: currentUser.avatar,
+      content: postContent,
+      timestamp: new Date(),
+      likes: 0,
+      comments: 0,
+      isLiked: false,
+    };
+
+    await StorageService.addPost(newPost);
     setShowCreatePost(false);
     setPostContent("");
+    await loadData();
   };
 
   return (
@@ -85,13 +121,26 @@ export default function FeedScreen({ navigation }: FeedScreenProps) {
             <RefreshControl refreshing={refreshing} onRefresh={onRefresh} />
           }
         >
-          {mockPosts.map((post) => (
-            <PostCard
-              key={post.id}
-              post={post}
-              onPress={() => navigation.navigate("PostDetail", { postId: post.id })}
-            />
-          ))}
+          {posts.length === 0 ? (
+            <View style={styles.emptyState}>
+              <Feather name="message-circle" size={48} color={theme.textSecondary} />
+              <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+                No posts yet. Be the first to share!
+              </ThemedText>
+            </View>
+          ) : (
+            posts.map((post) => (
+              <PostCard
+                key={post.id}
+                post={post}
+                onPress={() => navigation.navigate("PostDetail", { postId: post.id })}
+                onLikeToggle={async () => {
+                  await StorageService.toggleLike(post.id);
+                  await loadData();
+                }}
+              />
+            ))
+          )}
         </ScrollView>
       </ThemedView>
 
@@ -128,10 +177,12 @@ export default function FeedScreen({ navigation }: FeedScreenProps) {
             style={styles.modalContent}
             contentContainerStyle={{ paddingBottom: insets.bottom + Spacing.xl }}
           >
-            <View style={styles.postHeader}>
-              <Image source={{ uri: currentUser.avatar }} style={styles.avatar} />
-              <ThemedText style={styles.userName}>{currentUser.name}</ThemedText>
-            </View>
+            {currentUser && (
+              <View style={styles.postHeader}>
+                <Image source={{ uri: currentUser.avatar }} style={styles.avatar} />
+                <ThemedText style={styles.userName}>{currentUser.name}</ThemedText>
+              </View>
+            )}
 
             <TextInput
               style={[styles.input, { color: theme.text }]}
@@ -268,5 +319,14 @@ const styles = StyleSheet.create({
     paddingHorizontal: Spacing.lg,
     paddingVertical: Spacing.md,
     borderRadius: BorderRadius.sm,
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["2xl"] * 2,
+  },
+  emptyText: {
+    fontSize: 16,
+    marginTop: Spacing.lg,
   },
 });

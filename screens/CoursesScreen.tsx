@@ -1,13 +1,16 @@
-import React, { useState } from "react";
+import React, { useState, useEffect, useCallback } from "react";
 import { View, StyleSheet, ScrollView, RefreshControl } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useFocusEffect } from "@react-navigation/native";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { CourseCard } from "@/components/CourseCard";
 import { CategoryChip } from "@/components/CategoryChip";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing } from "@/constants/theme";
-import { mockCourses } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
+import type { Course } from "@/types/models";
 import type { LearnStackParamList } from "@/navigation/LearnStackNavigator";
 
 const categories = ["All", "AI Basics", "ML", "Prompt Engineering", "Tools"];
@@ -20,13 +23,29 @@ export default function CoursesScreen({ navigation }: CoursesScreenProps) {
   const { theme } = useTheme();
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [refreshing, setRefreshing] = useState(false);
+  const [enrolledCourses, setEnrolledCourses] = useState<Course[]>([]);
+  const [availableCourses, setAvailableCourses] = useState<Course[]>([]);
 
-  const enrolledCourses = mockCourses.filter((c) => c.enrolled);
-  const availableCourses = mockCourses.filter((c) => !c.enrolled);
+  const loadData = useCallback(async () => {
+    const [enrolled, allCourses] = await Promise.all([
+      StorageService.getEnrolledCourses(),
+      StorageService.getCourses(),
+    ]);
+    setEnrolledCourses(enrolled);
+    const available = allCourses.filter(c => !enrolled.some(e => e.id === c.id));
+    setAvailableCourses(available);
+  }, []);
 
-  const onRefresh = () => {
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1500);
+    await loadData();
+    setRefreshing(false);
   };
 
   return (
@@ -73,14 +92,23 @@ export default function CoursesScreen({ navigation }: CoursesScreenProps) {
       </ScrollView>
 
       <View style={styles.grid}>
-        {availableCourses.map((course) => (
-          <View key={course.id} style={styles.gridItem}>
-            <CourseCard
-              course={course}
-              onPress={() => navigation.navigate("CourseDetail", { courseId: course.id })}
-            />
+        {availableCourses.length === 0 ? (
+          <View style={styles.emptyState}>
+            <Feather name="book-open" size={48} color={theme.textSecondary} />
+            <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No courses available
+            </ThemedText>
           </View>
-        ))}
+        ) : (
+          availableCourses.map((course) => (
+            <View key={course.id} style={styles.gridItem}>
+              <CourseCard
+                course={course}
+                onPress={() => navigation.navigate("CourseDetail", { courseId: course.id })}
+              />
+            </View>
+          ))
+        )}
       </View>
     </ScreenScrollView>
   );
@@ -116,5 +144,15 @@ const styles = StyleSheet.create({
   },
   gridItem: {
     width: "48%",
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["2xl"] * 2,
+    width: "100%",
+  },
+  emptyText: {
+    fontSize: 16,
+    marginTop: Spacing.lg,
   },
 });

@@ -1,18 +1,60 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, StyleSheet, Image, Pressable } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { mockCourses } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
+import type { Course } from "@/types/models";
+import type { LearnStackParamList } from "@/navigation/LearnStackNavigator";
 
-export default function CourseDetailScreen() {
+type Props = NativeStackScreenProps<LearnStackParamList, "CourseDetail">;
+
+export default function CourseDetailScreen({ route }: Props) {
   const { theme } = useTheme();
-  const course = mockCourses[0];
-  const [isBookmarked, setIsBookmarked] = useState(false);
+  const { courseId } = route.params;
+  const [course, setCourse] = useState<Course | null>(null);
+  const [isEnrolled, setIsEnrolled] = useState(false);
   const [expandedSection, setExpandedSection] = useState<string | null>(null);
+
+  useEffect(() => {
+    loadCourse();
+  }, [courseId]);
+
+  const loadCourse = async () => {
+    const courses = await StorageService.getCourses();
+    const foundCourse = courses.find(c => c.id === courseId);
+    if (foundCourse) {
+      setCourse(foundCourse);
+      const enrollments = await StorageService.getEnrollments();
+      setIsEnrolled(enrollments.includes(courseId));
+    }
+  };
+
+  const handleEnrollToggle = async () => {
+    if (isEnrolled) {
+      await StorageService.unenrollCourse(courseId);
+    } else {
+      await StorageService.enrollCourse(courseId);
+    }
+    await loadCourse();
+  };
+
+  if (!course) {
+    return (
+      <ScreenScrollView>
+        <View style={styles.emptyState}>
+          <Feather name="book-open" size={48} color={theme.textSecondary} />
+          <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+            Course not found
+          </ThemedText>
+        </View>
+      </ScreenScrollView>
+    );
+  }
 
   const sections = [
     {
@@ -39,17 +81,6 @@ export default function CourseDetailScreen() {
       <View style={styles.content}>
         <View style={styles.header}>
           <ThemedText style={styles.title}>{course.title}</ThemedText>
-          <Pressable
-            onPress={() => setIsBookmarked(!isBookmarked)}
-            style={({ pressed }) => pressed && styles.pressed}
-          >
-            <Feather
-              name={isBookmarked ? "bookmark" : "bookmark"}
-              size={24}
-              color={isBookmarked ? theme.primary : theme.textSecondary}
-              fill={isBookmarked ? theme.primary : "transparent"}
-            />
-          </Pressable>
         </View>
 
         <ThemedText style={[styles.instructor, { color: theme.textSecondary }]}>
@@ -140,8 +171,8 @@ export default function CourseDetailScreen() {
         ))}
 
         <View style={styles.buttonContainer}>
-          <Button onPress={() => {}}>
-            {course.enrolled ? "Continue Learning" : "Enroll Now"}
+          <Button onPress={handleEnrollToggle}>
+            {isEnrolled ? "Unenroll" : "Enroll Now"}
           </Button>
         </View>
       </View>
@@ -255,5 +286,14 @@ const styles = StyleSheet.create({
   },
   buttonContainer: {
     marginTop: Spacing.xl,
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["2xl"] * 2,
+  },
+  emptyText: {
+    fontSize: 16,
+    marginTop: Spacing.lg,
   },
 });

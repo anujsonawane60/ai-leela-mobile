@@ -1,20 +1,56 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { View, StyleSheet, Pressable, ScrollView, Linking } from "react-native";
 import { Feather } from "@expo/vector-icons";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { ThemedText } from "@/components/ThemedText";
 import { Button } from "@/components/Button";
 import { ToolCard } from "@/components/ToolCard";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { mockTools } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
+import type { AITool } from "@/types/models";
+import type { ToolsStackParamList } from "@/navigation/ToolsStackNavigator";
 
-export default function ToolDetailScreen() {
+type Props = NativeStackScreenProps<ToolsStackParamList, "ToolDetail">;
+
+export default function ToolDetailScreen({ route, navigation }: Props) {
   const { theme } = useTheme();
-  const tool = mockTools[0];
-  const [isBookmarked, setIsBookmarked] = useState(tool.isBookmarked);
+  const { toolId } = route.params;
+  const [tool, setTool] = useState<AITool | null>(null);
+  const [relatedTools, setRelatedTools] = useState<AITool[]>([]);
 
-  const relatedTools = mockTools.filter((t) => t.id !== tool.id).slice(0, 3);
+  useEffect(() => {
+    loadTool();
+  }, [toolId]);
+
+  const loadTool = async () => {
+    const tools = await StorageService.getTools();
+    const foundTool = tools.find(t => t.id === toolId);
+    if (foundTool) {
+      setTool(foundTool);
+      const related = tools.filter(t => t.id !== toolId).slice(0, 3);
+      setRelatedTools(related);
+    }
+  };
+
+  const handleBookmarkToggle = async () => {
+    await StorageService.toggleBookmark(toolId);
+    await loadTool();
+  };
+
+  if (!tool) {
+    return (
+      <ScreenScrollView>
+        <View style={styles.emptyState}>
+          <Feather name="tool" size={48} color={theme.textSecondary} />
+          <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+            Tool not found
+          </ThemedText>
+        </View>
+      </ScreenScrollView>
+    );
+  }
 
   const features = [
     "Advanced natural language processing",
@@ -39,14 +75,14 @@ export default function ToolDetailScreen() {
           <Feather name={tool.icon as any} size={48} color={theme.primary} />
         </View>
         <Pressable
-          onPress={() => setIsBookmarked(!isBookmarked)}
+          onPress={handleBookmarkToggle}
           style={({ pressed }) => [styles.iconButton, pressed && styles.pressed]}
         >
           <Feather
-            name={isBookmarked ? "bookmark" : "bookmark"}
+            name={tool.isBookmarked ? "bookmark" : "bookmark"}
             size={24}
-            color={isBookmarked ? theme.primary : theme.textSecondary}
-            fill={isBookmarked ? theme.primary : "transparent"}
+            color={tool.isBookmarked ? theme.primary : theme.textSecondary}
+            fill={tool.isBookmarked ? theme.primary : "transparent"}
           />
         </Pressable>
       </View>
@@ -116,7 +152,14 @@ export default function ToolDetailScreen() {
       >
         {relatedTools.map((t) => (
           <View key={t.id} style={styles.relatedCard}>
-            <ToolCard tool={t} onPress={() => {}} />
+            <ToolCard 
+              tool={t} 
+              onPress={() => navigation.navigate("ToolDetail", { toolId: t.id })}
+              onBookmarkToggle={async () => {
+                await StorageService.toggleBookmark(t.id);
+                await loadTool();
+              }}
+            />
           </View>
         ))}
       </ScrollView>
@@ -197,5 +240,14 @@ const styles = StyleSheet.create({
   relatedCard: {
     width: 280,
     marginRight: Spacing.md,
+  },
+  emptyState: {
+    alignItems: "center",
+    justifyContent: "center",
+    paddingVertical: Spacing["2xl"] * 2,
+  },
+  emptyText: {
+    fontSize: 16,
+    marginTop: Spacing.lg,
   },
 });

@@ -9,20 +9,21 @@ import { Post } from "@/types/models";
 interface PostCardProps {
   post: Post;
   onPress: () => void;
+  onLikeToggle?: () => void;
 }
 
-export function PostCard({ post, onPress }: PostCardProps) {
+export function PostCard({ post, onPress, onLikeToggle }: PostCardProps) {
   const { theme } = useTheme();
-  const [isLiked, setIsLiked] = useState(post.isLiked);
-  const [likes, setLikes] = useState(post.likes);
 
   const handleLike = () => {
-    setIsLiked(!isLiked);
-    setLikes(isLiked ? likes - 1 : likes + 1);
+    if (onLikeToggle) {
+      onLikeToggle();
+    }
   };
 
   const formatTime = (date: Date) => {
-    const diff = Date.now() - date.getTime();
+    const timestamp = date instanceof Date ? date.getTime() : new Date(date).getTime();
+    const diff = Date.now() - timestamp;
     const hours = Math.floor(diff / 3600000);
     if (hours < 1) return `${Math.floor(diff / 60000)}m`;
     if (hours < 24) return `${hours}h`;
@@ -58,11 +59,11 @@ export function PostCard({ post, onPress }: PostCardProps) {
           <Feather
             name="heart"
             size={20}
-            color={isLiked ? theme.primary : theme.textSecondary}
-            style={isLiked ? styles.filled : undefined}
+            color={post.isLiked ? theme.primary : theme.textSecondary}
+            style={post.isLiked ? styles.filled : undefined}
           />
           <ThemedText style={[styles.actionText, { color: theme.textSecondary }]}>
-            {likes}
+            {post.likes}
           </ThemedText>
         </Pressable>
 

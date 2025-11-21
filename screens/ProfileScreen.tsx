@@ -1,7 +1,8 @@
-import React, { useState } from "react";
+import React, { useState, useCallback } from "react";
 import { View, StyleSheet, Image, Pressable, RefreshControl } from "react-native";
 import { Feather } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
+import { useFocusEffect } from "@react-navigation/native";
 import { ScreenScrollView } from "@/components/ScreenScrollView";
 import { PostCard } from "@/components/PostCard";
 import { CourseCard } from "@/components/CourseCard";
@@ -10,8 +11,9 @@ import { CategoryChip } from "@/components/CategoryChip";
 import { ThemedText } from "@/components/ThemedText";
 import { useTheme } from "@/hooks/useTheme";
 import { Spacing, BorderRadius } from "@/constants/theme";
-import { currentUser, mockPosts, mockCourses, mockTools } from "@/data/mockData";
+import { StorageService } from "@/services/storage";
 import type { ProfileStackParamList } from "@/navigation/ProfileStackNavigator";
+import type { UserProfile, Post, Course, AITool } from "@/types/models";
 
 const tabs = ["Posts", "Courses", "Saved"];
 
@@ -23,14 +25,35 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
   const { theme } = useTheme();
   const [selectedTab, setSelectedTab] = useState("Posts");
   const [refreshing, setRefreshing] = useState(false);
+  const [currentUser, setCurrentUser] = useState<UserProfile | null>(null);
+  const [myPosts, setMyPosts] = useState<Post[]>([]);
+  const [myCourses, setMyCourses] = useState<Course[]>([]);
+  const [savedTools, setSavedTools] = useState<AITool[]>([]);
 
-  const myPosts = mockPosts.filter((p) => p.userId === currentUser.id);
-  const myCourses = mockCourses.filter((c) => c.enrolled);
-  const savedTools = mockTools.filter((t) => t.isBookmarked);
+  const loadData = useCallback(async () => {
+    const [user, posts, courses, tools] = await Promise.all([
+      StorageService.getUserProfile(),
+      StorageService.getPosts(),
+      StorageService.getEnrolledCourses(),
+      StorageService.getBookmarkedTools(),
+    ]);
 
-  const onRefresh = () => {
+    setCurrentUser(user);
+    setMyPosts(posts.filter((p) => p.userId === user?.id));
+    setMyCourses(courses);
+    setSavedTools(tools);
+  }, []);
+
+  useFocusEffect(
+    useCallback(() => {
+      loadData();
+    }, [loadData])
+  );
+
+  const onRefresh = async () => {
     setRefreshing(true);
-    setTimeout(() => setRefreshing(false), 1500);
+    await loadData();
+    setRefreshing(false);
   };
 
   const renderContent = () => {
@@ -93,6 +116,10 @@ export default function ProfileScreen({ navigation }: ProfileScreenProps) {
 
     return null;
   };
+
+  if (!currentUser) {
+    return null;
+  }
 
   return (
     <ScreenScrollView

@@ -1,194 +1,244 @@
-import { useState } from "react";
-import { StyleSheet, View, TextInput } from "react-native";
+import React, { useState } from "react";
+import { View, StyleSheet, Image, Pressable, RefreshControl } from "react-native";
+import { Feather } from "@expo/vector-icons";
 import type { NativeStackNavigationProp } from "@react-navigation/native-stack";
-
-import { ScreenKeyboardAwareScrollView } from "@/components/ScreenKeyboardAwareScrollView";
+import { ScreenScrollView } from "@/components/ScreenScrollView";
+import { PostCard } from "@/components/PostCard";
+import { CourseCard } from "@/components/CourseCard";
+import { ToolCard } from "@/components/ToolCard";
+import { CategoryChip } from "@/components/CategoryChip";
 import { ThemedText } from "@/components/ThemedText";
-import { Button } from "@/components/Button";
 import { useTheme } from "@/hooks/useTheme";
-import { Spacing, BorderRadius, Typography } from "@/constants/theme";
-import Spacer from "@/components/Spacer";
+import { Spacing, BorderRadius } from "@/constants/theme";
+import { currentUser, mockPosts, mockCourses, mockTools } from "@/data/mockData";
 import type { ProfileStackParamList } from "@/navigation/ProfileStackNavigator";
+
+const tabs = ["Posts", "Courses", "Saved"];
 
 type ProfileScreenProps = {
   navigation: NativeStackNavigationProp<ProfileStackParamList, "Profile">;
 };
 
 export default function ProfileScreen({ navigation }: ProfileScreenProps) {
-  const { theme, isDark } = useTheme();
+  const { theme } = useTheme();
+  const [selectedTab, setSelectedTab] = useState("Posts");
+  const [refreshing, setRefreshing] = useState(false);
 
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const myPosts = mockPosts.filter((p) => p.userId === currentUser.id);
+  const myCourses = mockCourses.filter((c) => c.enrolled);
+  const savedTools = mockTools.filter((t) => t.isBookmarked);
 
-  const handleSubmit = () => {
-    console.log("Form submitted:", { name, email, password });
+  const onRefresh = () => {
+    setRefreshing(true);
+    setTimeout(() => setRefreshing(false), 1500);
   };
 
-  const inputStyle = [
-    styles.input,
-    {
-      backgroundColor: theme.backgroundDefault,
-      color: theme.text,
-    },
-  ];
+  const renderContent = () => {
+    if (selectedTab === "Posts") {
+      if (myPosts.length === 0) {
+        return (
+          <View style={styles.empty}>
+            <Feather name="edit" size={48} color={theme.textSecondary} />
+            <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No posts yet
+            </ThemedText>
+            <ThemedText style={[styles.emptySubtext, { color: theme.textSecondary }]}>
+              Share your AI journey with the community
+            </ThemedText>
+          </View>
+        );
+      }
+      return myPosts.map((post) => (
+        <PostCard key={post.id} post={post} onPress={() => {}} />
+      ));
+    }
+
+    if (selectedTab === "Courses") {
+      if (myCourses.length === 0) {
+        return (
+          <View style={styles.empty}>
+            <Feather name="book-open" size={48} color={theme.textSecondary} />
+            <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No enrolled courses
+            </ThemedText>
+            <ThemedText style={[styles.emptySubtext, { color: theme.textSecondary }]}>
+              Start learning today
+            </ThemedText>
+          </View>
+        );
+      }
+      return myCourses.map((course) => (
+        <View key={course.id} style={styles.courseCard}>
+          <CourseCard course={course} onPress={() => {}} variant="horizontal" />
+        </View>
+      ));
+    }
+
+    if (selectedTab === "Saved") {
+      if (savedTools.length === 0) {
+        return (
+          <View style={styles.empty}>
+            <Feather name="bookmark" size={48} color={theme.textSecondary} />
+            <ThemedText style={[styles.emptyText, { color: theme.textSecondary }]}>
+              No saved tools
+            </ThemedText>
+            <ThemedText style={[styles.emptySubtext, { color: theme.textSecondary }]}>
+              Bookmark tools you want to remember
+            </ThemedText>
+          </View>
+        );
+      }
+      return savedTools.map((tool) => <ToolCard key={tool.id} tool={tool} onPress={() => {}} />);
+    }
+
+    return null;
+  };
 
   return (
-    <ScreenKeyboardAwareScrollView>
-      <View style={styles.section}>
-        <ThemedText type="h1">Heading 1</ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          32px • Bold
-        </ThemedText>
+    <ScreenScrollView
+      refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} />}
+    >
+      <View style={styles.header}>
+        <Image source={{ uri: currentUser.avatar }} style={styles.avatar} />
+        <Pressable
+          onPress={() => {}}
+          style={({ pressed }) => [styles.settingsButton, pressed && styles.pressed]}
+        >
+          <Feather name="settings" size={22} color={theme.text} />
+        </Pressable>
       </View>
 
-      <View style={styles.section}>
-        <ThemedText type="h2">Heading 2</ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          28px • Bold
-        </ThemedText>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="h3">Heading 3</ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          24px • Semi-Bold
-        </ThemedText>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="h4">Heading 4</ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          20px • Semi-Bold
-        </ThemedText>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="body">
-          Body text - This is the default text style for paragraphs and general
-          content.
-        </ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          16px • Regular
-        </ThemedText>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="small">
-          Small text - Used for captions, labels, and secondary information.
-        </ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          14px • Regular
-        </ThemedText>
-      </View>
-
-      <View style={styles.section}>
-        <ThemedText type="link">Link text - Interactive elements</ThemedText>
-        <ThemedText type="small" style={styles.meta}>
-          16px • Regular • Colored
-        </ThemedText>
-      </View>
-
-      <Spacer height={Spacing["4xl"]} />
-
-      <View style={styles.fieldContainer}>
-        <ThemedText type="small" style={styles.label}>
-          Name
-        </ThemedText>
-        <TextInput
-          style={inputStyle}
-          value={name}
-          onChangeText={setName}
-          placeholder="Enter your name"
-          placeholderTextColor={isDark ? "#9BA1A6" : "#687076"}
-          autoCapitalize="words"
-          returnKeyType="next"
-        />
-      </View>
-
-      <Spacer height={Spacing.lg} />
-
-      <View style={styles.fieldContainer}>
-        <ThemedText type="small" style={styles.label}>
-          Email
-        </ThemedText>
-        <TextInput
-          style={inputStyle}
-          value={email}
-          onChangeText={setEmail}
-          placeholder="your.email@example.com"
-          placeholderTextColor={isDark ? "#9BA1A6" : "#687076"}
-          keyboardType="email-address"
-          autoCapitalize="none"
-          returnKeyType="next"
-        />
-      </View>
-
-      <Spacer height={Spacing.lg} />
-
-      <View style={styles.fieldContainer}>
-        <ThemedText type="small" style={styles.label}>
-          Password
-        </ThemedText>
-        <TextInput
-          style={inputStyle}
-          value={password}
-          onChangeText={setPassword}
-          placeholder="Enter a password"
-          placeholderTextColor={isDark ? "#9BA1A6" : "#687076"}
-          secureTextEntry
-          autoCapitalize="none"
-          returnKeyType="next"
-        />
-      </View>
-
-      <Spacer height={Spacing.lg} />
-
-      <Button onPress={handleSubmit}>Submit Form</Button>
-
-      <Spacer height={Spacing["2xl"]} />
-
-      <ThemedText type="h3" style={styles.sectionTitle}>
-        Testing
+      <ThemedText style={styles.name}>{currentUser.name}</ThemedText>
+      <ThemedText style={[styles.bio, { color: theme.textSecondary }]}>
+        {currentUser.bio}
       </ThemedText>
-      <Spacer height={Spacing.md} />
-      <Button
-        onPress={() => navigation.navigate("Crash")}
-        style={styles.crashButton}
+
+      <View style={styles.stats}>
+        <View style={styles.statItem}>
+          <ThemedText style={styles.statValue}>{currentUser.followers}</ThemedText>
+          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+            Followers
+          </ThemedText>
+        </View>
+        <View style={styles.statItem}>
+          <ThemedText style={styles.statValue}>{currentUser.following}</ThemedText>
+          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+            Following
+          </ThemedText>
+        </View>
+        <View style={styles.statItem}>
+          <ThemedText style={styles.statValue}>{myPosts.length}</ThemedText>
+          <ThemedText style={[styles.statLabel, { color: theme.textSecondary }]}>
+            Posts
+          </ThemedText>
+        </View>
+      </View>
+
+      <Pressable
+        onPress={() => {}}
+        style={({ pressed }) => [
+          styles.editButton,
+          { borderColor: theme.primary },
+          pressed && styles.pressed,
+        ]}
       >
-        Crash App
-      </Button>
-    </ScreenKeyboardAwareScrollView>
+        <ThemedText style={[styles.editButtonText, { color: theme.primary }]}>
+          Edit Profile
+        </ThemedText>
+      </Pressable>
+
+      <View style={styles.tabsContainer}>
+        {tabs.map((tab) => (
+          <CategoryChip
+            key={tab}
+            label={tab}
+            isSelected={selectedTab === tab}
+            onPress={() => setSelectedTab(tab)}
+          />
+        ))}
+      </View>
+
+      <View style={styles.content}>{renderContent()}</View>
+    </ScreenScrollView>
   );
 }
 
 const styles = StyleSheet.create({
-  section: {
-    marginBottom: Spacing["3xl"],
+  header: {
+    flexDirection: "row",
+    justifyContent: "space-between",
+    alignItems: "flex-start",
+    marginBottom: Spacing.lg,
   },
-  meta: {
-    opacity: 0.5,
-    marginTop: Spacing.sm,
+  avatar: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
   },
-  fieldContainer: {
-    width: "100%",
+  settingsButton: {
+    padding: Spacing.sm,
   },
-  label: {
-    marginBottom: Spacing.sm,
+  pressed: {
+    opacity: 0.7,
+  },
+  name: {
+    fontSize: 24,
+    fontWeight: "700",
+    marginBottom: Spacing.xs,
+  },
+  bio: {
+    fontSize: 15,
+    marginBottom: Spacing.lg,
+  },
+  stats: {
+    flexDirection: "row",
+    gap: Spacing["3xl"],
+    marginBottom: Spacing.lg,
+  },
+  statItem: {
+    alignItems: "center",
+  },
+  statValue: {
+    fontSize: 20,
+    fontWeight: "700",
+    marginBottom: 4,
+  },
+  statLabel: {
+    fontSize: 13,
+  },
+  editButton: {
+    borderWidth: 1.5,
+    borderRadius: BorderRadius.sm,
+    paddingVertical: Spacing.md,
+    alignItems: "center",
+    marginBottom: Spacing.xl,
+  },
+  editButtonText: {
+    fontSize: 15,
     fontWeight: "600",
-    opacity: 0.8,
   },
-  input: {
-    height: Spacing.inputHeight,
-    borderWidth: 0,
-    borderRadius: BorderRadius.md,
-    paddingHorizontal: Spacing.lg,
-    fontSize: Typography.body.fontSize,
+  tabsContainer: {
+    flexDirection: "row",
+    gap: Spacing.sm,
+    marginBottom: Spacing.lg,
   },
-  sectionTitle: {
-    marginTop: Spacing.xl,
+  content: {
+    marginTop: Spacing.md,
   },
-  crashButton: {
-    backgroundColor: "#FF3B30",
+  courseCard: {
+    marginBottom: Spacing.md,
+  },
+  empty: {
+    alignItems: "center",
+    paddingVertical: Spacing["5xl"],
+  },
+  emptyText: {
+    fontSize: 18,
+    fontWeight: "600",
+    marginTop: Spacing.lg,
+    marginBottom: Spacing.xs,
+  },
+  emptySubtext: {
+    fontSize: 14,
   },
 });

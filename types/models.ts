@@ -1,5 +1,38 @@
+// Backend Post response interface
+export interface BackendPost {
+  id: number;
+  post_unique_id: string;
+  user_id: number;
+  caption: string;
+  prompt?: string;
+  post_type?: string;
+  created_at: string;
+  updated_at: string;
+  view_count: number;
+  total_comments: number;
+  is_private: boolean;
+  user: {
+    id: number;
+    username: string;
+    name?: string;
+    avatar?: string;
+  };
+  media: Array<{
+    id: number;
+    file_path: string;
+    thumbnail_path?: string;
+    is_video: boolean;
+    is_gif: boolean;
+  }>;
+  total_likes: number;
+  is_liked_by_current_user: boolean;
+  is_bookmarked_by_current_user: boolean;
+}
+
+// Mobile app Post interface (for display)
 export interface Post {
-  id: string;
+  id: string; // post_unique_id
+  postId: number; // database id
   userId: string;
   userName: string;
   userAvatar: string;
@@ -8,7 +41,14 @@ export interface Post {
   likes: number;
   comments: number;
   isLiked: boolean;
+  isBookmarked: boolean;
   category?: string;
+  media?: Array<{
+    url: string;
+    thumbnailUrl?: string;
+    isVideo: boolean;
+    isGif: boolean;
+  }>;
 }
 
 export interface Course {

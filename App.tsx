@@ -17,9 +17,10 @@ export default function App() {
   useEffect(() => {
     async function prepare() {
       try {
+        // Initialize storage for mock data (optional, for courses/tools)
         await StorageService.initialize();
       } catch (error) {
-        console.error("Failed to initialize storage:", error);
+        console.error("Failed to initialize app:", error);
       } finally {
         setIsReady(true);
       }

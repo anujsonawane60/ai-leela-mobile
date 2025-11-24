@@ -52,20 +52,16 @@ export function PostCard({ post, onPress, onLikeToggle }: PostCardProps) {
       <ThemedText style={styles.content}>{post.content}</ThemedText>
 
       <View style={styles.actions}>
-        <Pressable
-          onPress={handleLike}
-          style={({ pressed }) => [styles.action, pressed && styles.pressed]}
-        >
+        <View style={styles.action}>
           <Feather
             name="heart"
             size={20}
-            color={post.isLiked ? theme.primary : theme.textSecondary}
-            style={post.isLiked ? styles.filled : undefined}
+            color={theme.textSecondary}
           />
           <ThemedText style={[styles.actionText, { color: theme.textSecondary }]}>
             {post.likes}
           </ThemedText>
-        </Pressable>
+        </View>
 
         <View style={styles.action}>
           <Feather name="message-circle" size={20} color={theme.textSecondary} />
@@ -74,9 +70,9 @@ export function PostCard({ post, onPress, onLikeToggle }: PostCardProps) {
           </ThemedText>
         </View>
 
-        <Pressable style={({ pressed }) => [styles.action, pressed && styles.pressed]}>
+        <View style={styles.action}>
           <Feather name="share" size={20} color={theme.textSecondary} />
-        </Pressable>
+        </View>
       </View>
     </Pressable>
   );
